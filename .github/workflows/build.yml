@@ -16,8 +16,10 @@ concurrency:
 
 env:
   VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
-  REGISTRY_URL: https://dl.registry.platformio.org/download/platformio/tool/toolchain-xtensa/2.100300.220621/toolchain-xtensa-linux_x86_64-2.100300.220621.tar.gz
-  REGISTRY_SHA256: a3d51bebcfaa2f5cca154956fee3e9270b6d0e9c5d51de6034a86aaa606ea8a5
+  # The registry's download host answers a plain curl download with 403, so the package is fetched with PlatformIO,
+  # which also checks the checksum the registry publishes
+  REGISTRY_PACKAGE: platformio/toolchain-xtensa@2.100300.220621
+  PLATFORMIO_VERSION: 6.1.19
 
 jobs:
   sources:
@@ -148,11 +150,12 @@ jobs:
         with:
           name: package-linux_x86_64
       - name: Fetch registry package
+        env:
+          PLATFORMIO_CORE_DIR: ${{ runner.temp }}/platformio
         run: |
-          curl -fsSL --retry 5 -o registry.tar.gz "$REGISTRY_URL"
-          echo "$REGISTRY_SHA256  registry.tar.gz" | sha256sum -c
-          mkdir registry toolchain
-          tar -xzf registry.tar.gz -C registry
+          pipx run --spec "platformio==$PLATFORMIO_VERSION" pio pkg install --global --tool "$REGISTRY_PACKAGE"
+          cp -R "$PLATFORMIO_CORE_DIR/packages/toolchain-xtensa" registry
+          mkdir toolchain
           tar -xzf toolchain-xtensa-lx106-elf-*-linux_x86_64.tar.gz -C toolchain
       - name: Compare device libraries and headers
         run: ci/compare-device.sh registry toolchain
