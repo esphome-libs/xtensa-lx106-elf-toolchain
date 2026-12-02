@@ -58,6 +58,11 @@ for a in $(cd "$reference" && find lib xtensa-lx106-elf/lib -name '*.a' | sort);
   hash_members "$reference/$a" "$work/r/$n" >"$work/r.$n.txt"
   hash_members "$built/$a" "$work/b/$n" >"$work/b.$n.txt"
   unexpected=0
+  # A "*" entry allows changed members, never missing or extra ones
+  if ! diff <(awk '{print $2}' "$work/r.$n.txt") <(awk '{print $2}' "$work/b.$n.txt") >/dev/null; then
+    echo "MEMBERS   $a has different members than the reference"
+    unexpected=1
+  fi
   for m in $(diff "$work/r.$n.txt" "$work/b.$n.txt" | sed -n 's/^[<>] [0-9a-f]*  //p' | sort -u); do
     if is_expected "$a" "$m"; then
       echo "CHANGED   $a $m (expected)"
@@ -91,6 +96,20 @@ for dir in xtensa-lx106-elf/include lib/gcc/xtensa-lx106-elf/10.3.0/include incl
     failed=1
   fi
 done
+
+# The two RAM reductions in README.md, which a "*" entry would not notice going away
+check_size() { # <symbol> <size in hex>
+  local got
+  got=$("$bin-nm" -S "$built/xtensa-lx106-elf/lib/libc.a" 2>/dev/null | awk -v s="$1" '$4 == s {print $2; exit}')
+  if [ -n "$got" ] && [ $((16#$got)) = $((16#$2)) ]; then
+    echo "SIZE      $1 0x$2"
+  else
+    echo "SIZE      $1 is 0x${got:-missing}, expected 0x$2"
+    failed=1
+  fi
+}
+check_size impure_data 60
+check_size __global_locale 68
 
 # An entry that no longer differs is stale
 while read -r entry; do
