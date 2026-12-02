@@ -51,12 +51,14 @@ libc and the `sys/pgmspace.h` header.
 
 ## Changes from the registry package
 
-Two newlib changes save about 400 bytes of RAM on ESP8266; everything else matches the registry package.
+Two newlib changes save about 400 bytes of RAM on ESP8266, and newlib is built with one section per function so firmware links only the libc functions it calls; everything else matches the registry package.
 
 | Change | Symbol | RAM |
 |---|---|---|
 | `--enable-newlib-global-atexit` moves the 32 entry atexit table out of the reent struct, into an object nothing links | `impure_data` | 240 to 96 B |
 | `patches/newlib/newlib-locale-c-only-buffers.patch` sizes the locale name buffers for the `"C"` and `"ASCII"` that a build without `_MB_CAPABLE` stores | `__global_locale` | 364 to 104 B |
+
+newlib is compiled with `-ffunction-sections`, as Espressif builds it for ESP32, so the linker's `--gc-sections` drops unused functions of an object instead of keeping the whole object. It changes every member of `libc.a`, `libg.a` and `libm.a`, which `ci/device-changes.txt` lists as a whole archive. The ESP8266 linker script places libc and libm with `.text` and `.text.*` patterns, so every function still lands where it did.
 
 ESPHome's ESP8266 builds take libc and its headers from this toolchain; the Arduino core (3.1.2) ships no newlib headers, and its `libc_orig.a` is not linked. The prebuilt libraries in the Arduino core only reach the reent struct for `stdin`, `stdout` and `stderr`, which keep their offsets.
 

@@ -145,6 +145,8 @@ stage_newlib() {
   rm -rf "$BUILD_DIR/newlib"
   mkdir -p "$BUILD_DIR/newlib"
   cd "$BUILD_DIR/newlib"
+  # One section per function, so the linker drops the libc functions a firmware never calls
+  local -x CFLAGS_FOR_TARGET="$CFLAGS_FOR_TARGET -ffunction-sections"
   "$SRC/newlib/configure" "${CONFIGURE_NEWLIB[@]}"
   make -j"$JOBS" MAKEINFO=true
   make install MAKEINFO=true

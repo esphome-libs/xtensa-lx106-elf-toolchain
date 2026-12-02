@@ -1,7 +1,8 @@
 #!/bin/bash
 # Compare the device libraries and headers of two toolchains. Debug sections
 # are removed first, they hold build directory paths. Members and headers listed
-# in ci/device-changes.txt are changed on purpose, and must differ.
+# in ci/device-changes.txt are changed on purpose, and must differ; a member
+# of "*" covers every member of that archive.
 # Usage: compare-device.sh <reference toolchain dir> <toolchain dir>
 set -uo pipefail
 export LC_ALL=C
@@ -17,7 +18,13 @@ seen=$work/seen.txt
 : >"$seen"
 
 is_expected() { # <archive or header dir> <member or file>
-  echo "$expected" | grep -qxF "$1 $2" && echo "$1 $2" >>"$seen"
+  if echo "$expected" | grep -qxF "$1 $2"; then
+    echo "$1 $2" >>"$seen"
+  elif echo "$expected" | grep -qxF "$1 *"; then
+    echo "$1 *" >>"$seen"
+  else
+    return 1
+  fi
 }
 
 sha256() {
