@@ -16,9 +16,10 @@ concurrency:
 
 env:
   VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
-  # The registry's download host answers a plain curl download with 403, so the package is fetched with PlatformIO,
-  # which also checks the checksum the registry publishes
+  # The registry's download host answers a plain curl download with 403, so the package is fetched with PlatformIO.
+  # REGISTRY_TREE_SHA256 pins its installed files (without PlatformIO's .piopm), so the baseline cannot change silently.
   REGISTRY_PACKAGE: platformio/toolchain-xtensa@2.100300.220621
+  REGISTRY_TREE_SHA256: unset
   PLATFORMIO_VERSION: 6.1.19
 
 jobs:
@@ -155,6 +156,11 @@ jobs:
         run: |
           pipx run --spec "platformio==$PLATFORMIO_VERSION" pio pkg install --global --tool "$REGISTRY_PACKAGE"
           cp -R "$PLATFORMIO_CORE_DIR/packages/toolchain-xtensa" registry
+          tree=$(cd registry && find . -type f ! -name .piopm -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          if [ "$tree" != "$REGISTRY_TREE_SHA256" ]; then
+            echo "::error::registry package files hash to $tree, expected $REGISTRY_TREE_SHA256"
+            exit 1
+          fi
           mkdir toolchain
           tar -xzf toolchain-xtensa-lx106-elf-*-linux_x86_64.tar.gz -C toolchain
       - name: Compare device libraries and headers
