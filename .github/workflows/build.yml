@@ -19,7 +19,7 @@ env:
   # The registry's download host answers a plain curl download with 403, so the package is fetched with PlatformIO.
   # REGISTRY_TREE_SHA256 pins its installed files (without PlatformIO's .piopm), so the baseline cannot change silently.
   REGISTRY_PACKAGE: platformio/toolchain-xtensa@2.100300.220621
-  REGISTRY_TREE_SHA256: unset
+  REGISTRY_TREE_SHA256: b90004a7331d8f1e1964835c59cc5db6bd1f6854845fed335c4377978450f564
   PLATFORMIO_VERSION: 6.1.19
 
 jobs:
