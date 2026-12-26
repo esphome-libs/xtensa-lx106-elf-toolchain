@@ -98,19 +98,19 @@ for dir in xtensa-lx106-elf/include lib/gcc/xtensa-lx106-elf/10.3.0/include incl
 done
 
 # The RAM reductions in README.md, which a "*" entry would not notice going away
-check_symbol() { # <symbol> <size in hex> <nm type>
-  local size type
-  read -r size type < <("$bin-nm" -S "$built/xtensa-lx106-elf/lib/libc.a" 2>/dev/null |
-    awk -v s="$1" '$4 == s {print $2, $3; exit}') || true
-  if [ -n "$size" ] && [ $((16#$size)) = $((16#$2)) ] && [ "$type" = "$3" ]; then
-    echo "SYMBOL    $1 0x$2 $3"
+check_symbol() { # <symbol> <size in hex> <section prefix>
+  local section size
+  read -r section size < <("$bin-objdump" -t "$built/xtensa-lx106-elf/lib/libc.a" 2>/dev/null |
+    awk -v s="$1" '$NF == s && $(NF-2) != "*UND*" {print $(NF-2), $(NF-1); exit}')
+  if [ -n "$size" ] && [ $((16#$size)) = $((16#$2)) ] && [[ $section == "$3"* ]]; then
+    echo "SYMBOL    $1 0x$2 in $section"
   else
-    echo "SYMBOL    $1 is 0x${size:-missing} ${type:-}, expected 0x$2 $3"
+    echo "SYMBOL    $1 is 0x${size:-missing} in ${section:-no section}, expected 0x$2 in $3"
     failed=1
   fi
 }
-check_symbol impure_data 60 d
-check_symbol __global_locale 68 R # read-only, so in flash
+check_symbol impure_data 60 .data
+check_symbol __global_locale 48 .irom.text
 
 # An entry that no longer differs is stale
 while read -r entry; do

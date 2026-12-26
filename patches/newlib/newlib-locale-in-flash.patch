@@ -1,23 +1,46 @@
 Keep the global locale in flash instead of RAM.
-A build without _MB_CAPABLE never writes it, which saves 104 bytes of RAM on
-ESP8266. Flash takes 32-bit reads only, so the char members libc reads (the
-multibyte length and charset names) become constants.
+Without _MB_CAPABLE it is never written, and its text is always "C" and
+"ASCII", so the char arrays are dropped: flash allows 32-bit reads only.
 
 --- a/newlib/libc/locale/locale.c
 +++ b/newlib/libc/locale/locale.c
-@@ -240,6 +240,11 @@
+@@ -162,6 +162,7 @@
+ #include <reent.h>
+ #include <stdlib.h>
+ #include <wchar.h>
++#include <sys/pgmspace.h>
+ #include "setlocale.h"
+ #include "../ctype/ctype_.h"
+ #include "../stdlib/local.h"
+@@ -240,9 +241,15 @@
  };
  #endif /* _MB_CAPABLE */
  
 +#ifndef _MB_CAPABLE
-+/* Never written without _MB_CAPABLE, so it stays in flash instead of RAM.
-+   Flash takes 32-bit reads only: do not read its char members.  */
-+__attribute__ ((section (".irom.text.__global_locale,\"a\",@progbits#"), aligned (4)))
-+#endif
++/* Never written, so it stays in flash, which allows 32-bit reads only.  */
++const struct __locale_t __global_locale PROGMEM =
++{
++#else
  struct __locale_t __global_locale =
  {
    { "C", "C", DEFAULT_LOCALE, "C", "C", "C", "C", },
-@@ -975,7 +980,9 @@
++#endif
+ #ifdef __CYGWIN__
+   __utf8_wctomb,
+   __utf8_mbtowc,
+@@ -260,9 +267,11 @@
+     CHAR_MAX, CHAR_MAX
+   },
+ #ifndef __HAVE_LOCALE_INFO__
++#ifdef _MB_CAPABLE
+   "\1",
+   "ASCII",
+   "ASCII",
++#endif
+ #else /* __HAVE_LOCALE_INFO__ */
+   {
+     { NULL, NULL },			/* LC_ALL */
+@@ -975,7 +984,9 @@
  int
  __locale_mb_cur_max (void)
  {
@@ -28,9 +51,60 @@ multibyte length and charset names) become constants.
    return __get_current_ctype_locale ()->mb_cur_max[0];
  #else
    return __get_current_locale ()->mb_cur_max[0];
+--- a/newlib/libc/locale/nl_langinfo.c
++++ b/newlib/libc/locale/nl_langinfo.c
+@@ -374,8 +374,12 @@
+ 		   LC_ constants are in ascending order. */
+ 		if (item > NL_LOCALE_NAME(LC_ALL)
+ 		    && item < NL_LOCALE_NAME(_LC_LAST)) {
++#ifdef _MB_CAPABLE
+ 			return locale->categories[item
+ 						  - NL_LOCALE_NAME(LC_ALL)];
++#else
++			return "C";
++#endif
+ 		}
+ #ifdef __HAVE_LOCALE_INFO_EXTENDED__
+ 		if (item > _NL_LOCALE_EXTENDED_FIRST_ENTRY
 --- a/newlib/libc/locale/setlocale.h
 +++ b/newlib/libc/locale/setlocale.h
-@@ -295,7 +295,9 @@
+@@ -177,7 +177,9 @@
+ 
+ struct __locale_t
+ {
++#ifdef _MB_CAPABLE
+   char			 categories[_LC_LAST][ENCODING_LEN + 1];
++#endif
+   int			(*wctomb) (struct _reent *, char *, wchar_t,
+ 				   mbstate_t *);
+   int			(*mbtowc) (struct _reent *, wchar_t *,
+@@ -186,9 +188,11 @@
+   char			*ctype_ptr;
+   struct lconv		 lconv;
+ #ifndef __HAVE_LOCALE_INFO__
++#ifdef _MB_CAPABLE
+   char			 mb_cur_max[2];
+   char			 ctype_codeset[ENCODING_LEN + 1];
+   char			 message_codeset[ENCODING_LEN + 1];
++#endif
+ #else
+   struct __lc_cats	 lc_cat[_LC_LAST];
+ #endif
+@@ -209,8 +213,13 @@
+ _ELIDABLE_INLINE struct __locale_t *
+ __get_global_locale ()
+ {
++#ifndef _MB_CAPABLE
++  extern const struct __locale_t __global_locale;
++  return (struct __locale_t *) &__global_locale;
++#else
+   extern struct __locale_t __global_locale;
+   return &__global_locale;
++#endif
+ }
+ 
+ /* Per REENT locale.  This is newlib-internal. */
+@@ -284,7 +293,9 @@
  _ELIDABLE_INLINE int
  __locale_mb_cur_max_l (struct __locale_t *locale)
  {
@@ -41,7 +115,7 @@ multibyte length and charset names) become constants.
    return __get_ctype_locale (locale)->mb_cur_max[0];
  #else
    return locale->mb_cur_max[0];
-@@ -407,7 +409,9 @@
+@@ -396,7 +407,9 @@
  _ELIDABLE_INLINE const char *
  __locale_charset (struct __locale_t *locale)
  {
@@ -52,7 +126,7 @@ multibyte length and charset names) become constants.
    return __get_ctype_locale (locale)->codeset;
  #else
    return locale->ctype_codeset;
-@@ -417,7 +421,9 @@
+@@ -406,7 +419,9 @@
  _ELIDABLE_INLINE const char *
  __current_locale_charset (void)
  {
@@ -63,7 +137,7 @@ multibyte length and charset names) become constants.
    return __get_current_ctype_locale ()->codeset;
  #else
    return __get_current_locale ()->ctype_codeset;
-@@ -427,7 +433,9 @@
+@@ -416,7 +431,9 @@
  _ELIDABLE_INLINE const char *
  __locale_msgcharset (void)
  {
