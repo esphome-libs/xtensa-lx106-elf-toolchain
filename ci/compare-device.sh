@@ -97,19 +97,20 @@ for dir in xtensa-lx106-elf/include lib/gcc/xtensa-lx106-elf/10.3.0/include incl
   fi
 done
 
-# The two RAM reductions in README.md, which a "*" entry would not notice going away
-check_size() { # <symbol> <size in hex>
-  local got
-  got=$("$bin-nm" -S "$built/xtensa-lx106-elf/lib/libc.a" 2>/dev/null | awk -v s="$1" '$4 == s {print $2; exit}')
-  if [ -n "$got" ] && [ $((16#$got)) = $((16#$2)) ]; then
-    echo "SIZE      $1 0x$2"
+# The RAM reductions in README.md, which a "*" entry would not notice going away
+check_symbol() { # <symbol> <size in hex> <section prefix>
+  local section size
+  read -r section size < <("$bin-objdump" -t "$built/xtensa-lx106-elf/lib/libc.a" 2>/dev/null |
+    awk -v s="$1" '$NF == s && $(NF-2) != "*UND*" {print $(NF-2), $(NF-1); exit}')
+  if [ -n "$size" ] && [ $((16#$size)) = $((16#$2)) ] && [[ $section == "$3"* ]]; then
+    echo "SYMBOL    $1 0x$2 in $section"
   else
-    echo "SIZE      $1 is 0x${got:-missing}, expected 0x$2"
+    echo "SYMBOL    $1 is 0x${size:-missing} in ${section:-no section}, expected 0x$2 in $3"
     failed=1
   fi
 }
-check_size impure_data 60
-check_size __global_locale 68
+check_symbol impure_data 60 .data
+check_symbol __global_locale 48 .irom.text
 
 # An entry that no longer differs is stale
 while read -r entry; do
