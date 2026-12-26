@@ -56,7 +56,7 @@ Two newlib changes save about 500 bytes of RAM on ESP8266, and newlib is built w
 | Change | Symbol | RAM |
 |---|---|---|
 | `--enable-newlib-global-atexit` moves the 32 entry atexit table out of the reent struct, into an object nothing links | `impure_data` | 240 to 96 B |
-| `patches/newlib/newlib-locale-in-flash.patch` keeps the locale in flash without its text fields; a build without `_MB_CAPABLE` never writes it. `localeconv()` returns a RAM copy (56 B, linked only when called), because flash allows 32-bit reads only | `__global_locale` | 364 to 0 B |
+| `patches/newlib/newlib-locale-in-flash.patch` keeps the locale in flash without its text fields; a build without `_MB_CAPABLE` never writes it. `localeconv()` returns a RAM copy (56 B, linked only when called), because flash allows 32-bit reads only; the internal `_localeconv_r()` still points to flash | `__global_locale` | 364 to 0 B |
 
 newlib is compiled with `-ffunction-sections`, as Espressif builds it for ESP32, so the linker's `--gc-sections` drops unused functions of an object instead of keeping the whole object. It changes every member of `libc.a`, `libg.a` and `libm.a`, which `ci/device-changes.txt` lists as a whole archive. The ESP8266 linker script places libc and libm with `.text` and `.text.*` patterns, so every function still lands where it did.
 
