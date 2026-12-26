@@ -1,6 +1,7 @@
 Keep the global locale in flash instead of RAM.
 Without _MB_CAPABLE it is never written, and its text is always "C" and
 "ASCII", so the char arrays are dropped: flash allows 32-bit reads only.
+localeconv() returns a RAM copy, linked only when something calls it.
 
 --- a/newlib/libc/locale/locale.c
 +++ b/newlib/libc/locale/locale.c
@@ -51,6 +52,22 @@ Without _MB_CAPABLE it is never written, and its text is always "C" and
    return __get_current_ctype_locale ()->mb_cur_max[0];
  #else
    return __get_current_locale ()->mb_cur_max[0];
+--- a/newlib/libc/locale/localeconv.c
++++ b/newlib/libc/locale/localeconv.c
+@@ -63,6 +63,13 @@
+ struct lconv *
+ localeconv (void)
+ {
++#ifndef _MB_CAPABLE
++  /* Callers may read the char members, which flash does not allow.  */
++  static struct lconv lconv;
++  lconv = *__localeconv_l (__get_current_locale ());
++  return &lconv;
++#else
+   return __localeconv_l (__get_current_locale ());
++#endif
+ }
+ #endif
 --- a/newlib/libc/locale/nl_langinfo.c
 +++ b/newlib/libc/locale/nl_langinfo.c
 @@ -374,8 +374,12 @@
