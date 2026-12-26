@@ -97,19 +97,20 @@ for dir in xtensa-lx106-elf/include lib/gcc/xtensa-lx106-elf/10.3.0/include incl
   fi
 done
 
-# The two RAM reductions in README.md, which a "*" entry would not notice going away
-check_size() { # <symbol> <size in hex>
-  local got
-  got=$("$bin-nm" -S "$built/xtensa-lx106-elf/lib/libc.a" 2>/dev/null | awk -v s="$1" '$4 == s {print $2; exit}')
-  if [ -n "$got" ] && [ $((16#$got)) = $((16#$2)) ]; then
-    echo "SIZE      $1 0x$2"
+# The RAM reductions in README.md, which a "*" entry would not notice going away
+check_symbol() { # <symbol> <size in hex> <nm type>
+  local size type
+  read -r size type < <("$bin-nm" -S "$built/xtensa-lx106-elf/lib/libc.a" 2>/dev/null |
+    awk -v s="$1" '$4 == s {print $2, $3; exit}') || true
+  if [ -n "$size" ] && [ $((16#$size)) = $((16#$2)) ] && [ "$type" = "$3" ]; then
+    echo "SYMBOL    $1 0x$2 $3"
   else
-    echo "SIZE      $1 is 0x${got:-missing}, expected 0x$2"
+    echo "SYMBOL    $1 is 0x${size:-missing} ${type:-}, expected 0x$2 $3"
     failed=1
   fi
 }
-check_size impure_data 60
-check_size __global_locale 68
+check_symbol impure_data 60 d
+check_symbol __global_locale 68 R # read-only, so in flash
 
 # An entry that no longer differs is stale
 while read -r entry; do
